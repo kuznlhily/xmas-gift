@@ -344,9 +344,9 @@ app.post('/api/gift/submit', async (req, res) => {
   if (existingIndex >= 0) {
     const existingGift = db.gifts[existingIndex];
     // Prevent overwriting someone else's gift unless PIN matches
-    if (existingGift.pin && existingGift.pin !== cleanPin) {
+    if (!existingGift.pin || existingGift.pin !== cleanPin) {
       return res.status(403).json({
-        error: `昵称 "${cleanProvider}" 已被占用！如果是你本人修改，请填对原暗号；如果重名请加个后缀区分~`
+        error: `昵称 "${cleanProvider}" 已被占用！如果是你本人修改，请先验证原暗号；如果重名请加个后缀区分~`
       });
     }
     existingGift.name = cleanName;
@@ -375,6 +375,48 @@ app.post('/api/gift/submit', async (req, res) => {
 
   const { pin: _p, ...safeNewGift } = newGift;
   res.json({ success: true, updated: false, gift: safeNewGift });
+});
+
+// 2b. Verify personal PIN before loading a gift into edit mode (e.g. from another device)
+app.post('/api/gift/verify-edit', (req, res) => {
+  const { provider, pin } = req.body;
+  if (db.config.status !== 'collecting') {
+    return res.status(400).json({ error: '当前补给池已封存开奖，无法修改物资哦！' });
+  }
+  if (!provider || !provider.trim()) {
+    return res.status(400).json({ error: '请输入你的昵称' });
+  }
+  const cleanProvider = provider.trim();
+  const lowerName = cleanProvider.toLowerCase();
+
+  const existingGift = db.gifts.find(g => g.provider.toLowerCase() === lowerName);
+  if (!existingGift) {
+    return res.status(404).json({ error: `未找到 "${cleanProvider}" 的登记记录，你可以直接作为新猎人登记~` });
+  }
+
+  if (!existingGift.pin) {
+    return res.status(403).json({ error: '该昵称尚未设置暗号，请联系管理员在后台设置后修改！' });
+  }
+
+  const failKey = `${req.ip}_${lowerName}`;
+  const failRecord = rollFailMap.get(failKey);
+  if (failRecord && failRecord.lockUntil && Date.now() < failRecord.lockUntil) {
+    return res.status(429).json({ error: '暗号连续输错次数过多，请 2 分钟后再试！' });
+  }
+
+  if (!pin || existingGift.pin !== pin.trim()) {
+    const prevCount = (failRecord && (!failRecord.lockUntil || Date.now() < failRecord.lockUntil)) ? failRecord.count : 0;
+    const nextCount = prevCount + 1;
+    rollFailMap.set(failKey, {
+      count: nextCount,
+      lockUntil: nextCount >= 5 ? Date.now() + 2 * 60 * 1000 : 0
+    });
+    return res.status(403).json({ error: '个人验证暗号不正确！无法修改他人的物资~' });
+  }
+
+  rollFailMap.delete(failKey);
+  const { pin: _p, ...safeGift } = existingGift;
+  res.json({ success: true, gift: safeGift });
 });
 
 // 3. Roll / Draw (Strictly requires both submitted gift AND matching personal PIN!)

@@ -72,41 +72,47 @@
           </p>
         </div>
 
-        <!-- Nickname Input -->
-        <div class="user-select-box">
-          <label class="user-select-label">👤 你的猎人昵称：</label>
-          <input 
-            v-model="currentName" 
-            type="text" 
-            class="user-input" 
-            placeholder="输入你的猎人名（如：太刀侠、猫猫头）"
-            @input="onNameChange"
-            maxlength="15"
-          >
-        </div>
-
-        <!-- If current user already submitted a gift -->
-        <div v-if="mySubmittedGift" style="background: rgba(34, 197, 94, 0.2); border: 1px solid #4ade80; border-radius: 14px; padding: 12px; margin-bottom: 14px; text-align: center;">
+        <!-- If current user is verified and already submitted a gift -->
+        <div v-if="mySubmittedGift" style="background: rgba(34, 197, 94, 0.16); border: 1px solid #4ade80; border-radius: 14px; padding: 14px; text-align: center;">
           <div style="font-size: 13px; color: #4ade80; font-weight: 700;">
-            ✅ 你已成功纳品物资进池：
+            ✅ 你已以【@{{ mySubmittedGift.provider }}】成功纳品进池：
           </div>
-          <div style="font-size: 18px; font-weight: 900; color: #fff; margin: 6px 0;">
+          <div style="font-size: 18px; font-weight: 900; color: #fff; margin: 8px 0;">
             {{ mySubmittedGift.icon }} {{ mySubmittedGift.name }} ({{ mySubmittedGift.value }})
           </div>
-          <button 
-            style="background: transparent; border: none; color: #fbbf24; font-size: 12px; text-decoration: underline; cursor: pointer;"
-            @click="openSubmitModal"
-          >
-            ✏️ 点击修改我上交的物资
-          </button>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px;">
+            <button
+              class="btn-pull-lever"
+              style="flex: 1; min-width: 140px; font-size: 14px; padding: 10px 14px;"
+              @click="openEditModal"
+            >
+              ✏️ 修改我的物资
+            </button>
+            <button
+              class="btn-secondary"
+              style="flex: 1; min-width: 140px; margin-top: 0; font-size: 13px; padding: 10px 14px;"
+              @click="resetIdentity"
+            >
+              🔄 切换账号 / 帮他人登记
+            </button>
+          </div>
         </div>
 
-        <!-- Big Button: Submit Gift -->
-        <button v-else class="btn-pull-lever" style="background: linear-gradient(135deg, #b91c1c 0%, #78350f 100%);" @click="openSubmitModal">
-          <span>📦</span>
-          <span>{{ config.phase1Btn || '上交我的狩猎物资 (¥50~70)' }}</span>
-          <span>✨</span>
-        </button>
+        <!-- Fresh visitor / unverified: clean 1-click entry -->
+        <div v-else style="display: flex; flex-direction: column; gap: 10px;">
+          <button class="btn-pull-lever" style="background: linear-gradient(135deg, #b91c1c 0%, #78350f 100%);" @click="openNewSubmitModal">
+            <span>📦</span>
+            <span>{{ config.phase1Btn || '上交我的狩猎物资 (¥50~70)' }}</span>
+            <span>✨</span>
+          </button>
+          <button
+            class="btn-secondary"
+            style="margin-top: 0; font-size: 13px; padding: 10px;"
+            @click="openVerifyEditModal"
+          >
+            🔑 我之前登记过，验证暗号修改我的物资
+          </button>
+        </div>
       </section>
 
       <!-- PHASE 2: ROLLING (开炉炼金抽奖阶段) -->
@@ -297,121 +303,188 @@
       </template>
     </div>
 
-    <!-- ================= 🎁 SUBMIT GIFT MODAL ================= -->
-    <div v-if="showSubmitModal" class="modal-overlay" @click.self="showSubmitModal = false">
-      <div class="winner-modal-card" style="text-align: left; max-width: 400px;">
-        <h3 style="font-size: 18px; color: #fbbf24; text-align: center; margin-bottom: 16px;">
-          📦 登记你的狩猎物资进池
-        </h3>
+    <!-- ================= 🎁 SUBMIT / VERIFY-EDIT GIFT MODAL ================= -->
+    <div v-if="showSubmitModal" class="modal-overlay">
+      <div class="winner-modal-card submit-modal-card" style="text-align: left;">
+        <button class="modal-close-btn" @click="showSubmitModal = false" title="关闭">✕</button>
 
-        <div class="user-select-box">
-          <label class="user-select-label">你的昵称 *</label>
-          <input v-model="currentName" type="text" class="user-input" placeholder="输入你的昵称（方便大家认出你）" maxlength="15">
-        </div>
+        <div class="modal-scroll-inner">
+          <!-- MODE A: Verify PIN before editing -->
+          <div v-if="modalMode === 'verify'">
+            <h3 style="font-size: 18px; color: #fbbf24; text-align: center; margin-bottom: 10px;">
+              🔑 验证暗号修改物资
+            </h3>
+            <p style="font-size: 12px; color: #cbd5e1; text-align: center; margin-bottom: 16px;">
+              为防止他人篡改你的礼物，请输入你之前登记的昵称与暗号：
+            </p>
 
-        <div class="user-select-box">
-          <label class="user-select-label">设置个人暗号 * (4位以上，推荐填手机尾号4位)</label>
-          <input v-model="currentPin" type="text" class="user-input" placeholder="如：8899（抽奖需核对，防止别人冒领！）" maxlength="12">
-          <div style="font-size: 11px; color: #fbbf24; margin-top: 4px;">
-            🔒 记住这个暗号！开启抽奖后需凭此暗号核验本人身份~
-          </div>
-        </div>
-
-        <div class="user-select-box">
-          <label class="user-select-label">物资名称 *</label>
-          <input v-model="submitForm.name" type="text" class="user-input" placeholder="如：🍖 熟肉抱枕、特制艾露马克杯" maxlength="25">
-        </div>
-
-        <div class="user-select-box">
-          <label class="user-select-label">买入价格 (建议 50~70元)</label>
-          <input v-model="submitForm.price" type="text" class="user-input" placeholder="如：¥68">
-        </div>
-
-        <div class="user-select-box">
-          <label class="user-select-label">挑选专属图标：</label>
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
-            <div 
-              v-for="item in (config.icons && config.icons.length ? config.icons : iconList)" 
-              :key="item.ic"
-              style="padding: 6px; border-radius: 10px; cursor: pointer; text-align: center; background: rgba(255,255,255,0.08); transition: transform 0.1s;"
-              :style="{ background: submitForm.icon === item.ic ? '#f59e0b' : 'rgba(255,255,255,0.08)' }"
-              @click="submitForm.icon = item.ic"
-            >
-              <div style="font-size: 22px;">{{ item.ic }}</div>
-              <div style="font-size: 10px; color: #cbd5e1; margin-top: 2px;">{{ item.desc }}</div>
+            <div class="user-select-box">
+              <label class="user-select-label">你之前登记的昵称 *</label>
+              <input v-model="currentName" type="text" class="user-input" placeholder="输入你登记时的昵称" maxlength="15">
             </div>
+
+            <div class="user-select-box">
+              <label class="user-select-label">你设置的个人暗号 *</label>
+              <input v-model="currentPin" type="password" class="user-input" placeholder="输入登记时设置的暗号" maxlength="12" @keyup.enter="verifyAndLoadEdit">
+            </div>
+
+            <button class="btn-pull-lever" style="margin-top: 10px; padding: 12px;" :disabled="isVerifying" @click="verifyAndLoadEdit">
+              <span>{{ isVerifying ? '验证中...' : '🔓 验证身份并加载我的物资' }}</span>
+            </button>
+            <button class="btn-secondary" @click="showSubmitModal = false">
+              取消
+            </button>
+          </div>
+
+          <!-- MODE B: New Registration or Verified Edit -->
+          <div v-else>
+            <h3 style="font-size: 18px; color: #fbbf24; text-align: center; margin-bottom: 14px;">
+              {{ modalMode === 'edit' ? '✏️ 修改我的狩猎物资' : '📦 登记你的狩猎物资进池' }}
+            </h3>
+
+            <div class="form-grid-2">
+              <div class="user-select-box">
+                <label class="user-select-label">你的昵称 *</label>
+                <input
+                  v-model="currentName"
+                  type="text"
+                  class="user-input"
+                  placeholder="方便大家认出你"
+                  :disabled="modalMode === 'edit'"
+                  :style="{ opacity: modalMode === 'edit' ? 0.7 : 1 }"
+                  maxlength="15"
+                >
+                <div v-if="isNameTaken" style="font-size: 11px; color: #f87171; margin-top: 4px; line-height: 1.4;">
+                  ⚠️ 昵称【{{ currentName.trim() }}】已被登记！若重名请加后缀；若是你本人想修改，
+                  <span style="color: #fbbf24; text-decoration: underline; cursor: pointer;" @click="openVerifyEditModal">点此验证暗号</span>
+                </div>
+              </div>
+
+              <div class="user-select-box">
+                <label class="user-select-label">个人暗号 * (4位以上)</label>
+                <input
+                  v-model="currentPin"
+                  type="text"
+                  class="user-input"
+                  placeholder="推荐手机尾号4位"
+                  :disabled="modalMode === 'edit'"
+                  :style="{ opacity: modalMode === 'edit' ? 0.7 : 1 }"
+                  maxlength="12"
+                >
+                <div style="font-size: 11px; color: #fbbf24; margin-top: 4px;">
+                  🔒 抽奖时需凭此暗号核验本人身份~
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid-name-price">
+              <div class="user-select-box">
+                <label class="user-select-label">物资名称 *</label>
+                <input v-model="submitForm.name" type="text" class="user-input" placeholder="如：熟肉抱枕、特制艾露马克杯" maxlength="25">
+              </div>
+
+              <div class="user-select-box">
+                <label class="user-select-label">价格 (建议50~70元)</label>
+                <input v-model="submitForm.price" type="text" class="user-input" placeholder="如：¥68" maxlength="10">
+              </div>
+            </div>
+
+            <div class="user-select-box" style="margin-bottom: 12px;">
+              <label class="user-select-label">挑选专属图标：</label>
+              <div class="icon-picker-grid">
+                <div
+                  v-for="item in (config.icons && config.icons.length ? config.icons : iconList)"
+                  :key="item.ic"
+                  class="icon-picker-item"
+                  :class="{ selected: submitForm.icon === item.ic }"
+                  @click="submitForm.icon = item.ic"
+                >
+                  <div style="font-size: 20px;">{{ item.ic }}</div>
+                  <div class="icon-picker-desc">{{ item.desc }}</div>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-pull-lever" style="margin-top: 6px; padding: 12px;" :disabled="isSubmitting || isNameTaken" @click="submitMyGift">
+              <span>{{ isSubmitting ? '提交中...' : (modalMode === 'edit' ? '💾 保存物资修改' : '✨ 确认上交纳品进池') }}</span>
+            </button>
+            <button class="btn-secondary" @click="showSubmitModal = false">
+              取消
+            </button>
           </div>
         </div>
-
-        <button class="btn-pull-lever" style="margin-top: 10px; padding: 12px;" :disabled="isSubmitting" @click="submitMyGift">
-          <span>{{ isSubmitting ? '提交中...' : '✨ 确认上交纳品进池' }}</span>
-        </button>
-        <button class="btn-secondary" @click="showSubmitModal = false">
-          取消
-        </button>
       </div>
     </div>
 
     <!-- ================= 🏆 WINNER POPUP MODAL ================= -->
-    <div v-if="showWinnerModal" class="modal-overlay" @click.self="showWinnerModal = false">
+    <div v-if="showWinnerModal" class="modal-overlay" @mousedown.self="showWinnerModal = false">
       <div class="winner-modal-card">
-        <div class="winner-badge">{{ config.winnerBadge || '🏆 QUEST COMPLETE 达成！' }}</div>
-        <div style="font-size: 15px; color: #fef08a;">恭喜苍蓝星【{{ currentName }}】斩获报酬</div>
-        
-        <div class="winner-gift-icon">{{ winningGift?.icon }}</div>
-        <div class="winner-gift-title">{{ winningGift?.name }}</div>
-        <div class="winner-gift-value">{{ winningGift?.value }}</div>
-        
-        <div style="font-size: 13px; color: #fbbf24; margin-bottom: 18px; font-weight: 700;">
-          由猎人 @{{ winningGift?.provider }} 纳品赞助！
-        </div>
+        <button class="modal-close-btn" @click="showWinnerModal = false" title="关闭">✕</button>
+        <div class="modal-scroll-inner">
+          <div class="winner-badge">{{ config.winnerBadge || '🏆 QUEST COMPLETE 达成！' }}</div>
+          <div style="font-size: 15px; color: #fef08a;">恭喜苍蓝星【{{ currentName }}】斩获报酬</div>
+          
+          <div class="winner-gift-icon">{{ winningGift?.icon }}</div>
+          <div class="winner-gift-title">{{ winningGift?.name }}</div>
+          <div class="winner-gift-value">{{ winningGift?.value }}</div>
+          
+          <div style="font-size: 13px; color: #fbbf24; margin-bottom: 18px; font-weight: 700;">
+            由猎人 @{{ winningGift?.provider }} 纳品赞助！
+          </div>
 
-        <button class="btn-pull-lever" style="padding: 12px;" @click="generatePoster">
-          <span>📸 生成集会所公会战报海报</span>
-        </button>
-        <button class="btn-secondary" @click="showWinnerModal = false">
-          收下报酬，围观集会所
-        </button>
+          <button class="btn-pull-lever" style="padding: 12px;" @click="generatePoster">
+            <span>📸 生成集会所公会战报海报</span>
+          </button>
+          <button class="btn-secondary" @click="showWinnerModal = false">
+            收下报酬，围观集会所
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- ================= 📸 POSTER MODAL ================= -->
-    <div v-if="showPosterModal" class="modal-overlay" @click.self="showPosterModal = false">
-      <div class="winner-modal-card" style="max-width: 420px; padding: 20px;">
-        <h3 style="font-size: 18px; color: #fbbf24; margin-bottom: 8px;">📜 猎人公会特别战报单</h3>
-        <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 12px;">长按保存图片，发到群里宣告完成特别纳品任务！</p>
-        
-        <img :src="posterDataUrl" alt="公会战报" style="width: 100%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); display: block; margin-bottom: 14px;">
+    <div v-if="showPosterModal" class="modal-overlay" @mousedown.self="showPosterModal = false">
+      <div class="winner-modal-card" style="max-width: 440px;">
+        <button class="modal-close-btn" @click="showPosterModal = false" title="关闭">✕</button>
+        <div class="modal-scroll-inner" style="padding: 20px;">
+          <h3 style="font-size: 18px; color: #fbbf24; margin-bottom: 8px;">📜 猎人公会特别战报单</h3>
+          <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 12px;">长按保存图片，发到群里宣告完成特别纳品任务！</p>
+          
+          <img :src="posterDataUrl" alt="公会战报" style="width: 100%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); display: block; margin-bottom: 14px;">
 
-        <button class="btn-secondary" @click="copyText(shareUrl, '集会所链接已复制，去群里分享吧！')">
-          📋 复制集会所链接发群
-        </button>
-        <button class="btn-secondary" style="border: none; background: transparent; color: #94a3b8;" @click="showPosterModal = false">
-          关闭
-        </button>
+          <button class="btn-secondary" @click="copyText(shareUrl, '集会所链接已复制，去群里分享吧！')">
+            📋 复制集会所链接发群
+          </button>
+          <button class="btn-secondary" style="border: none; background: transparent; color: #94a3b8;" @click="showPosterModal = false">
+            关闭
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- ================= 📱 INVITE / QR MODAL ================= -->
-    <div v-if="showQrModal" class="modal-overlay" @click.self="showQrModal = false">
-      <div class="winner-modal-card" style="max-width: 380px;">
-        <h3 style="font-size: 18px; color: #fbbf24; margin-bottom: 8px;">📱 呼叫集会所猎人</h3>
-        <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 14px;">扫码进入「呆猫集会所」群庆抽奖！</p>
-        
-        <div style="background: #fff; padding: 10px; border-radius: 14px; display: inline-block; margin-bottom: 12px;">
-          <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="二维码" style="width: 180px; height: 180px; display: block;">
-        </div>
+    <div v-if="showQrModal" class="modal-overlay" @mousedown.self="showQrModal = false">
+      <div class="winner-modal-card" style="max-width: 390px;">
+        <button class="modal-close-btn" @click="showQrModal = false" title="关闭">✕</button>
+        <div class="modal-scroll-inner">
+          <h3 style="font-size: 18px; color: #fbbf24; margin-bottom: 8px;">📱 呼叫集会所猎人</h3>
+          <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 14px;">扫码进入「呆猫集会所」群庆抽奖！</p>
+          
+          <div style="background: #fff; padding: 10px; border-radius: 14px; display: inline-block; margin-bottom: 12px;">
+            <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="二维码" style="width: 180px; height: 180px; display: block;">
+          </div>
 
-        <div style="background: rgba(0,0,0,0.5); padding: 8px; border-radius: 8px; font-size: 12px; color: #94a3b8; word-break: break-all; margin-bottom: 14px;">
-          {{ shareUrl }}
-        </div>
+          <div style="background: rgba(0,0,0,0.5); padding: 8px; border-radius: 8px; font-size: 12px; color: #94a3b8; word-break: break-all; margin-bottom: 14px;">
+            {{ shareUrl }}
+          </div>
 
-        <button class="btn-pull-lever" style="padding: 12px;" @click="copyText(shareUrl, '集会所链接已复制，快发到群里吧！')">
-          📋 复制链接呼叫全员
-        </button>
-        <button class="btn-secondary" @click="showQrModal = false">
-          关闭
-        </button>
+          <button class="btn-pull-lever" style="padding: 12px;" @click="copyText(shareUrl, '集会所链接已复制，快发到群里吧！')">
+            📋 复制链接呼叫全员
+          </button>
+          <button class="btn-secondary" @click="showQrModal = false">
+            关闭
+          </button>
+        </div>
       </div>
     </div>
 

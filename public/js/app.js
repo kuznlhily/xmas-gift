@@ -19,6 +19,7 @@ createApp({
     const qrCodeDataUrl = ref('');
 
     // User identification
+    const verifiedName = ref('');
     const currentName = ref('');
     const currentPin = ref('');
     const mySubmittedGift = ref(null);
@@ -39,13 +40,21 @@ createApp({
       return hunters.value.filter(h => h.name.toLowerCase().includes(q));
     });
 
-    // Gift Submission Form Modal
+    // Gift Submission Form Modal ('new' | 'edit' | 'verify')
     const showSubmitModal = ref(false);
+    const modalMode = ref('new');
     const isSubmitting = ref(false);
+    const isVerifying = ref(false);
     const submitForm = ref({
       name: '',
       price: '¥65',
       icon: '🍖'
+    });
+
+    const isNameTaken = computed(() => {
+      if (modalMode.value !== 'new') return false;
+      const q = currentName.value.trim().toLowerCase();
+      return Boolean(q) && gifts.value.some(g => g.provider.toLowerCase() === q);
     });
 
     // Monster Hunter Themed Icons
@@ -344,14 +353,14 @@ createApp({
     };
 
     const updateUserStatus = () => {
-      if (!currentName.value) {
-        mySubmittedGift.value = null;
-        myPrize.value = null;
-        return;
-      }
+      const vName = verifiedName.value.trim().toLowerCase();
       const cName = currentName.value.trim().toLowerCase();
-      mySubmittedGift.value = gifts.value.find(g => g.provider.toLowerCase() === cName) || null;
-      myPrize.value = gifts.value.find(g => g.winner && g.winner.name.toLowerCase() === cName) || null;
+      if (config.value.status === 'collecting') {
+        mySubmittedGift.value = vName ? (gifts.value.find(g => g.provider.toLowerCase() === vName) || null) : null;
+      } else {
+        mySubmittedGift.value = cName ? (gifts.value.find(g => g.provider.toLowerCase() === cName) || null) : null;
+      }
+      myPrize.value = cName ? (gifts.value.find(g => g.winner && g.winner.name.toLowerCase() === cName) || null) : null;
     };
 
     const onNameChange = () => {
@@ -359,6 +368,7 @@ createApp({
     };
 
     const resetIdentity = () => {
+      verifiedName.value = '';
       currentName.value = '';
       currentPin.value = '';
       myPrize.value = null;
@@ -367,14 +377,80 @@ createApp({
       localStorage.removeItem('mh_saved_hunter_pin');
     };
 
-    const openSubmitModal = () => {
+    const openNewSubmitModal = () => {
       initAudio();
-      if (mySubmittedGift.value) {
-        submitForm.value.name = mySubmittedGift.value.name;
-        submitForm.value.price = mySubmittedGift.value.value;
-        submitForm.value.icon = mySubmittedGift.value.icon || '🍖';
-      }
+      modalMode.value = 'new';
+      currentName.value = '';
+      currentPin.value = '';
+      submitForm.value = { name: '', price: '¥65', icon: '🍖' };
       showSubmitModal.value = true;
+    };
+
+    const openEditModal = () => {
+      initAudio();
+      if (!mySubmittedGift.value) return;
+      modalMode.value = 'edit';
+      currentName.value = mySubmittedGift.value.provider;
+      currentPin.value = localStorage.getItem('mh_saved_hunter_pin') || currentPin.value || '';
+      submitForm.value = {
+        name: mySubmittedGift.value.name,
+        price: mySubmittedGift.value.value,
+        icon: mySubmittedGift.value.icon || '🍖'
+      };
+      showSubmitModal.value = true;
+    };
+
+    const openVerifyEditModal = () => {
+      initAudio();
+      modalMode.value = 'verify';
+      currentName.value = '';
+      currentPin.value = '';
+      showSubmitModal.value = true;
+    };
+
+    const verifyAndLoadEdit = async () => {
+      if (isVerifying.value) return;
+      initAudio();
+      if (!currentName.value.trim()) {
+        showToast('请输入你之前登记的昵称！');
+        return;
+      }
+      if (!currentPin.value.trim()) {
+        showToast('请输入你登记时设置的个人暗号！');
+        return;
+      }
+      isVerifying.value = true;
+      try {
+        const res = await fetch('/api/gift/verify-edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: currentName.value.trim(),
+            pin: currentPin.value.trim()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || '验证失败', 3500);
+          return;
+        }
+        verifiedName.value = data.gift.provider;
+        currentName.value = data.gift.provider;
+        localStorage.setItem('mh_saved_hunter_name', data.gift.provider);
+        localStorage.setItem('mh_saved_hunter_pin', currentPin.value.trim());
+        submitForm.value = {
+          name: data.gift.name,
+          price: data.gift.value,
+          icon: data.gift.icon || '🍖'
+        };
+        modalMode.value = 'edit';
+        updateUserStatus();
+        showToast('✅ 身份验证成功，可以修改你的物资了！');
+      } catch (err) {
+        showToast('网络开小差了，请重试');
+      } finally {
+        isVerifying.value = false;
+      }
     };
 
     // Submit Gift to Pool
@@ -383,6 +459,10 @@ createApp({
       initAudio();
       if (!currentName.value.trim()) {
         showToast('请先输入你的昵称！');
+        return;
+      }
+      if (isNameTaken.value) {
+        showToast('⚠️ 该昵称已被占用，请更换后缀或点“验证暗号修改”！', 3500);
         return;
       }
       if (!submitForm.value.name.trim()) {
@@ -414,7 +494,8 @@ createApp({
           return;
         }
 
-        // Save name and pin locally so same phone auto-fills during roll!
+        // Mark verified & save name and pin locally so same phone auto-fills!
+        verifiedName.value = currentName.value.trim();
         localStorage.setItem('mh_saved_hunter_name', currentName.value.trim());
         localStorage.setItem('mh_saved_hunter_pin', currentPin.value.trim());
 
@@ -671,8 +752,11 @@ createApp({
     onMounted(() => {
       const saved = localStorage.getItem('mh_saved_hunter_name');
       const savedPin = localStorage.getItem('mh_saved_hunter_pin');
-      if (saved) currentName.value = saved;
-      if (savedPin) currentPin.value = savedPin;
+      if (saved && savedPin) {
+        verifiedName.value = saved;
+        currentName.value = saved;
+        currentPin.value = savedPin;
+      }
       fetchState();
       initEmbers();
       document.addEventListener('visibilitychange', onVisibilityChange);
@@ -698,12 +782,16 @@ createApp({
       isInitialLoading,
       shareUrl,
       qrCodeDataUrl,
+      verifiedName,
       currentName,
       currentPin,
       mySubmittedGift,
       myPrize,
       showSubmitModal,
+      modalMode,
       isSubmitting,
+      isVerifying,
+      isNameTaken,
       submitForm,
       iconList,
       isSpinning,
@@ -718,7 +806,10 @@ createApp({
       onNameChange,
       resetIdentity,
       selectHunter,
-      openSubmitModal,
+      openNewSubmitModal,
+      openEditModal,
+      openVerifyEditModal,
+      verifyAndLoadEdit,
       openQrModal,
       submitMyGift,
       startRoll,
