@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>👑「呆猫集会所」管理控制台</title>
+  <style>
+    [v-cloak] { display: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: #150b04;
+      color: #f8fafc;
+      padding: 18px 14px;
+      min-height: 100vh;
+    }
+    .admin-container { max-width: 840px; margin: 0 auto; }
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #78350f;
+    }
+    .title { font-size: 20px; font-weight: 900; color: #fbbf24; }
+    
+    /* Nav Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+      background: rgba(0,0,0,0.4);
+      padding: 4px;
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    .nav-tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fed7aa;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .nav-tab.active {
+      background: #b91c1c;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(185, 28, 28, 0.5);
+    }
+
+    .card {
+      background: #251307;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 1px solid #78350f;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fbbf24;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn {
+      background: #b91c1c;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-green { background: #15803d; }
+    .btn-gold { background: #d97706; }
+    .btn-red { background: #dc2626; }
+    .btn-secondary { background: #573014; }
+    
+    .input, .textarea {
+      width: 100%;
+      background: #110802;
+      border: 1px solid #78350f;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .input:focus, .textarea:focus {
+      border-color: #fbbf24;
+    }
+    .form-row {
+      margin-bottom: 12px;
+    }
+    .form-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fed7aa;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    .table th, .table td { padding: 10px 12px; border-bottom: 1px solid #451a03; text-align: left; }
+    .table th { color: #d97706; font-weight: 700; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+    .badge-green { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .badge-gold { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+
+    /* Emoji Cards Grid */
+    .emoji-edit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .emoji-edit-card {
+      background: #150903;
+      border: 1px solid #78350f;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .emoji-char-input {
+      font-size: 20px;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      text-align: center;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      color: #fff;
+    }
+    .emoji-desc-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed #78350f;
+      color: #fed7aa;
+      font-size: 12px;
+      padding: 2px 4px;
+      outline: none;
+    }
+    .emoji-del-btn {
+      color: #ef4444;
+      background: none;
+      border: none;
+      font-size: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 2px 4px;
+    }
+
+    /* Preset Themes */
+    .preset-card {
+      border: 1px solid #78350f;
+      border-radius: 12px;
+      padding: 14px;
+      background: #190c04;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    /* Step guide */
+    .step-box {
+      background: #140803;
+      border-left: 3px solid #f59e0b;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div id="admin-app" class="admin-container" v-cloak>
+    <!-- LOGIN VIEW -->
+    <div v-if="!isAuthed" style="max-width: 360px; margin: 100px auto; text-align: center;">
+      <h2 style="font-size: 24px; color: #fbbf24; margin-bottom: 8px;">👑 房主管理认证</h2>
+      <p style="color: #cbd5e1; font-size: 13px; margin-bottom: 20px;">请输入房主密码进入控制台</p>
+      <input v-model="adminPin" type="password" class="input" placeholder="输入密码" @keyup.enter="login">
+      <button class="btn btn-gold" style="width: 100%; padding: 12px;" @click="login">进入控制台</button>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div v-else>
+      <div class="admin-header">
+        <div>
+          <div class="title">👑 管理员控制中心</div>
+          <div style="font-size: 12px; color: #cbd5e1; margin-top: 4px;">
+            用户主页：<a :href="shareUrl" target="_blank" style="color: #fbbf24;">{{ shareUrl }}</a>
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button class="btn btn-secondary" @click="loadData">🔄 刷新数据</button>
+          <a :href="shareUrl" class="btn btn-secondary" target="_blank">预览用户端 ↗</a>
+          <button class="btn btn-red" @click="logout">退出</button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="nav-tabs">
+        <div class="nav-tab" :class="{ active: currentTab === 'activity' }" @click="currentTab = 'activity'">
+          🎮 活动与补给池
+        </div>
+        <div class="nav-tab" :class="{ active: currentTab === 'database' }" @click="currentTab = 'database'">
+          💾 数据库持久化
+        </div>
+        <div class="nav-tab" :class="{ active: currentTab === 'copy' }" @click="currentTab = 'copy'">
+          ✍️ 话术与文案
+        </div>
+        <div class="nav-tab" :class="{ active: currentTab === 'emojis' }" @click="currentTab = 'emojis'">
+          🎨 自定义图标库
+        </div>
+        <div class="nav-tab" :class="{ active: currentTab === 'presets' }" @click="currentTab = 'presets'">
+          🪄 一键换主题
+        </div>
+      </div>
+
+      <!-- Database Status Alert Bar -->
+      <div style="background: rgba(0,0,0,0.45); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #78350f;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">{{ dbStatus.isPostgres ? '🟢' : '🟡' }}</span>
+          <div>
+            <div style="font-size: 13px; font-weight: 800;" :style="{ color: dbStatus.isPostgres ? '#4ade80' : '#fbbf24' }">
+              {{ dbStatus.mode }}
+            </div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
+              {{ dbStatus.isPostgres ? '数据已连入云端数据库，重部署、关机、休眠均永久安全保存！' : '当前数据存放在临时容器中，重新部署会丢失！请在 Render 创建 PostgreSQL 绑定。' }}
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-secondary" style="font-size: 12px; padding: 6px 14px;" @click="currentTab = 'database'">
+          {{ dbStatus.isPostgres ? '备份与管理 ⚙️' : '立即解决 🚀' }}
+        </button>
+      </div>
+
+      <!-- ================= TAB 1: ACTIVITY & GIFTS ================= -->
+      <div v-if="currentTab === 'activity'">
+        <!-- Phase Controller -->
+        <div class="card">
+          <div class="card-title">
+            <span>⚡ 当前活动进程</span>
+            <span class="badge" :class="config.status === 'rolling' ? 'badge-green' : 'badge-gold'">
+              {{ config.status === 'rolling' ? '🟢 阶段二：抽奖进行中 (池已封存)' : '🟡 阶段一：物资征集中' }}
+            </span>
+          </div>
+
+          <p style="font-size: 13px; color: #fed7aa; margin-bottom: 16px; line-height: 1.6;">
+            <span v-if="config.status === 'collecting'">
+              👉 目前已有 <strong>{{ gifts.length }}</strong> 位群友上交纳品。等群里大家都登记好后，点击绿色按钮一键封池开抽！
+            </span>
+            <span v-else>
+              👉 补给池已封存，群友正在抽取中！系统算法严格保证<strong>绝不会抽到自己提交的那份礼物</strong>！
+            </span>
+          </p>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <button 
+              v-if="config.status === 'collecting'" 
+              class="btn btn-green" 
+              style="font-size: 15px;"
+              @click="lockAndStartRolling"
+            >
+              🔒 礼物已到齐，一键封池开启抽奖！({{ gifts.length }}份)
+            </button>
+
+            <button 
+              v-if="config.status === 'rolling'" 
+              class="btn btn-gold" 
+              @click="reopenCollection"
+            >
+              🔄 重新开放登记 (允许补交/修改物资)
+            </button>
+
+            <button class="btn btn-gold" @click="copyWeChatNotice">
+              📋 一键复制微信群战报公示
+            </button>
+
+            <button class="btn btn-gold" @click="copyUnrolledNotice">
+              📣 复制未抽奖催促名单
+            </button>
+
+            <button class="btn btn-secondary" @click="autoFillPins" style="color: #fde68a;">
+              🔑 为未设暗号的成员补发随机暗号
+            </button>
+
+            <button class="btn btn-secondary" style="color: #ef4444;" @click="clearAll">
+              🗑️ 清空所有物资重新开始
+            </button>
+          </div>
+        </div>
+
+        <!-- Submitted Gifts Table -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎁 已登记纳品清单 (共 {{ gifts.length }} 份)</span>
+            <span style="font-size: 12px; color: #fed7aa;">已开出: {{ wonCount }}/{{ gifts.length }}</span>
+          </div>
+
+          <div v-if="gifts.length === 0" style="color: #fed7aa; font-size: 13px; text-align: center; padding: 24px 0;">
+            暂无群友提交礼物，快把主页链接发到群里号召大家登记吧！
+          </div>
+
+          <div v-else style="overflow-x: auto;">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>提交人</th>
+                  <th>物资/礼物名称</th>
+                  <th>估值</th>
+                  <th>领奖暗号</th>
+                  <th>状态</th>
+                  <th>中奖人 (获得者)</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="g in gifts" :key="g.id">
+                  <td style="font-weight: 700; color: #fbbf24;">@{{ g.provider }}</td>
+                  <td>{{ g.icon }} {{ g.name }}</td>
+                  <td style="color: #fde68a; font-weight: 600;">{{ g.value }}</td>
+                  <td>
+                    <span v-if="g.pin" style="color: #38bdf8; font-weight: 700; font-family: monospace;">{{ g.pin }}</span>
+                    <span v-else style="color: #ef4444; font-size: 11px;">⚠️ 未设</span>
+                    <button style="color: #fbbf24; background: none; border: none; cursor: pointer; font-size: 11px; margin-left: 4px; text-decoration: underline;" @click="setUserPin(g)">
+                      改
+                    </button>
+                  </td>
+                  <td>
+                    <span v-if="g.winner" class="badge badge-gold">已开出</span>
+                    <span v-else class="badge badge-green">待抽取</span>
+                  </td>
+                  <td>
+                    <span v-if="g.winner" style="color: #4ade80; font-weight: 700;">
+                      🎉 @{{ g.winner.name }}
+                    </span>
+                    <span v-else style="color: #78350f;">-</span>
+                  </td>
+                  <td>
+                    <button style="color: #ef4444; background: none; border: none; cursor: pointer; font-size: 12px;" @click="deleteGift(g.id, g.provider, g.name)">
+                      移除
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 2: DATABASE & BACKUP ================= -->
+      <div v-if="currentTab === 'database'">
+        <!-- Backup & Restore Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>💾 全量数据导出与导入备份</span>
+          </div>
+          <p style="font-size: 13px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.6;">
+            随时一键将当前所有的礼物清单、群友登记、中奖记录与自定义话术备份到本地。即使更换服务器，也能 1 秒钟无损恢复！
+          </p>
+
+          <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+            <button class="btn btn-green" @click="downloadBackup">
+              📥 下载完整数据备份文件 (JSON)
+            </button>
+            <button class="btn btn-gold" @click="showRestoreBox = !showRestoreBox">
+              📤 导入备份文件 / 粘贴数据恢复
+            </button>
+          </div>
+
+          <!-- Restore Input Box -->
+          <div v-if="showRestoreBox" style="background: rgba(0,0,0,0.5); border: 1px dashed #f59e0b; border-radius: 12px; padding: 14px; margin-top: 10px;">
+            <div style="font-size: 13px; font-weight: 700; color: #fbbf24; margin-bottom: 6px;">
+              把之前备份的 JSON 内容粘贴在下方：
+            </div>
+            <textarea v-model="restoreJsonText" class="textarea" rows="4" placeholder="粘贴 JSON 备份数据..."></textarea>
+            <button class="btn btn-red" style="width: 100%;" @click="submitRestore">
+              ⚠️ 确认导入并覆盖当前数据
+            </button>
+          </div>
+        </div>
+
+        <!-- Render Free PostgreSQL Tutorial -->
+        <div class="card">
+          <div class="card-title">
+            <span>☁️ 如何在 Render 免费开启 PostgreSQL 数据库（跨天永不丢失）</span>
+            <span class="badge" :class="dbStatus.isPostgres ? 'badge-green' : 'badge-gold'">
+              {{ dbStatus.isPostgres ? '✅ 已连通' : '⏳ 待配置' }}
+            </span>
+          </div>
+
+          <p style="font-size: 13px; color: #fed7aa; margin-bottom: 12px; line-height: 1.6;">
+            Render 的 Web Service 免费版在休眠或重新部署时会重置临时文件。只要在 Render 后台添加一个<strong>免费 PostgreSQL 数据库（完全免费）</strong>，数据就能永久保存跨几天使用：
+          </p>
+
+          <div class="step-box">
+            <strong>步骤 1：创建免费数据库</strong><br>
+            登录你的 Render 控制台（dashboard.render.com），点击右上角蓝色的 <strong>New +</strong> 按钮，选择 <strong>PostgreSQL</strong>。
+            取个名字（如 <code>mh-db</code>），下方计划选择 <strong>Free</strong>，直接点击最底下的 <strong>Create Database</strong>。
+          </div>
+
+          <div class="step-box">
+            <strong>步骤 2：复制数据库连接地址</strong><br>
+            数据库创建完成后，在页面里找到 <strong>Internal Database URL</strong>（形如 <code>postgresql://user:pass@dpg-xxx-a:5432/db</code>），点击旁边的复制按钮。
+          </div>
+
+          <div class="step-box">
+            <strong>步骤 3：绑定到当前网页服务</strong><br>
+            进入你的网页服务 <code>sillycat-xmas-gift</code>，点击左侧菜单的 <strong>Environment</strong>。<br>
+            点击 <strong>Add Environment Variable</strong>，变量名（Key）填写：<code>DATABASE_URL</code>，值（Value）粘贴刚才复制的地址。<br>
+            点击 <strong>Save Changes</strong>。
+          </div>
+
+          <div style="font-size: 12px; color: #4ade80; margin-top: 10px; font-weight: 700;">
+            ✨ 保存后 Render 会自动重新连接，本页面顶部状态会立刻变成绿色的“PostgreSQL 已连接”，从此所有群友登记的数据跨天永久保存！
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 3: COPYWRITING & TEXTS ================= -->
+      <div v-if="currentTab === 'copy'">
+        <div class="card">
+          <div class="card-title">
+            <span>✍️ 界面标题与核心话术自定义</span>
+            <button class="btn btn-green" @click="saveSettings">💾 保存话术修改</button>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">活动主标题：</label>
+            <input v-model="formConfig.title" type="text" class="input" placeholder="页面最上方的醒目标题">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-row">
+              <label class="form-label">预算指导说明：</label>
+              <input v-model="formConfig.budgetTip" type="text" class="input" placeholder="如：纳品物资预算指导">
+            </div>
+            <div class="form-row">
+              <label class="form-label">预算金额区间：</label>
+              <input v-model="formConfig.budget" type="text" class="input" placeholder="如：50~70元">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">阶段一状态徽章标签：</label>
+            <input v-model="formConfig.phase1Badge" type="text" class="input" placeholder="如：🟡 阶段一：集会所纳品征集中">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">阶段一登记提示小字：</label>
+            <input v-model="formConfig.phase1Sub" type="text" class="input" placeholder="如：每位猎人上交一份 50~70 元物资，全员到齐后大团长封池开炉！">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">阶段一登记按钮文字：</label>
+            <input v-model="formConfig.phase1Btn" type="text" class="input" placeholder="如：📦 上交我的狩猎物资 (¥50~70)">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">阶段二摇奖机拉杆按钮文字：</label>
+            <input v-model="formConfig.phase2Btn" type="text" class="input" placeholder="如：🕹️ 上手に焼けました！开摇！">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">中奖弹窗成就徽章：</label>
+            <input v-model="formConfig.winnerBadge" type="text" class="input" placeholder="如：🏆 QUEST COMPLETE 达成！">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">公会条例与防假赛规则提示：</label>
+            <textarea v-model="formConfig.ruleText" class="textarea" rows="2" placeholder="主页底部的规则说明"></textarea>
+          </div>
+
+          <button class="btn btn-green" style="width: 100%; padding: 12px;" @click="saveSettings">
+            💾 确认保存全部话术修改
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= TAB 4: CUSTOM EMOJI ICONS ================= -->
+      <div v-if="currentTab === 'emojis'">
+        <div class="card">
+          <div class="card-title" style="flex-wrap: wrap; gap: 10px;">
+            <span>🎨 自定义登记 Emoji 图标库 (共 {{ formIcons.length }} 个)</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button class="btn btn-secondary" @click="resetDefaultIcons">🔄 加载默认20个图标</button>
+              <button class="btn btn-gold" @click="addNewIcon">+ 添加新图标</button>
+              <button class="btn btn-green" @click="saveSettings">💾 保存图标库</button>
+            </div>
+          </div>
+
+          <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 14px;">
+            群友在登记礼物时，可以从以下图标库中自由挑选。你可以在这里随意修改 Emoji 和名称，点击右侧红叉即可删除：
+          </p>
+
+          <div class="emoji-edit-grid">
+            <div v-for="(item, index) in formIcons" :key="index" class="emoji-edit-card">
+              <input v-model="item.ic" type="text" class="emoji-char-input" maxlength="8">
+              <input v-model="item.desc" type="text" class="emoji-desc-input" placeholder="图标描述" maxlength="10">
+              <button class="emoji-del-btn" @click="removeIcon(index)">✕</button>
+            </div>
+          </div>
+
+          <button class="btn btn-green" style="width: 100%; padding: 12px;" @click="saveSettings">
+            💾 确认保存图标库
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= TAB 5: THEME PRESETS ================= -->
+      <div v-if="currentTab === 'presets'">
+        <div class="card">
+          <div class="card-title">
+            <span>🪄 一键切换活动主题预设</span>
+          </div>
+          <p style="font-size: 13px; color: #cbd5e1; margin-bottom: 16px;">
+            点击即可将全套话术、按钮、规则与 Emoji 图标库一键切换为对应主题，省时省力：
+          </p>
+
+          <!-- Preset 1: Monster Hunter -->
+          <div class="preset-card">
+            <div>
+              <div style="font-size: 15px; font-weight: 800; color: #fbbf24;">🐾 怪物猎人「呆猫集会所」主题</div>
+              <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">熟肉、猫爪、古龙素材、QUEST COMPLETE、烤肉号角音效</div>
+            </div>
+            <button class="btn btn-gold" @click="applyThemePreset('mh')">一键应用</button>
+          </div>
+
+          <!-- Preset 2: Christmas -->
+          <div class="preset-card">
+            <div>
+              <div style="font-size: 15px; font-weight: 800; color: #f87171;">🎄 圣诞礼物大抽奖 · 秘密盲盒派对</div>
+              <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">圣诞礼盒、围巾、暖暖杯、热红酒、欧气大爆发</div>
+            </div>
+            <button class="btn btn-gold" @click="applyThemePreset('xmas')">一键应用</button>
+          </div>
+
+          <!-- Preset 3: General Party -->
+          <div class="preset-card">
+            <div>
+              <div style="font-size: 15px; font-weight: 800; color: #60a5fa;">🎉 好友盲盒大互换 · 谁是终极手气王</div>
+              <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">通用群友盲盒、聚会下午茶、手气爆棚、骰子礼包</div>
+            </div>
+            <button class="btn btn-gold" @click="applyThemePreset('party')">一键应用</button>
+          </div>
+        </div>
+
+        <!-- Security / Password change -->
+        <div class="card">
+          <div class="card-title">
+            <span>🔑 修改房主管理密码</span>
+          </div>
+          <div class="form-row">
+            <label class="form-label">新房主密码 (至少4位)：</label>
+            <input v-model="newPassword" type="password" class="input" placeholder="输入新密码">
+          </div>
+          <button class="btn btn-secondary" @click="changeAdminPassword">修改密码</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="/js/vue.global.prod.js"></script>
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+    createApp({
+      setup() {
+        const isAuthed = ref(false);
+        const adminPin = ref('');
+        const currentTab = ref('activity');
+        const config = ref({});
+        const formConfig = ref({});
+        const formIcons = ref([]);
+        const gifts = ref([]);
+        const shareUrl = ref('');
+        const newPassword = ref('');
+        const dbStatus = ref({ isPostgres: false, mode: '检测中...' });
+        const showRestoreBox = ref(false);
+        const restoreJsonText = ref('');
+
+        const wonCount = computed(() => gifts.value.filter(g => g.winner).length);
+
+        const login = async (isAuto = false) => {
+          const silent = isAuto === true;
+          try {
+            const res = await fetch('/api/admin/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ adminPin: adminPin.value })
+            });
+            if (res.ok) {
+              sessionStorage.setItem('mh_admin_pin', adminPin.value);
+              isAuthed.value = true;
+              loadData();
+            } else {
+              if (silent) {
+                sessionStorage.removeItem('mh_admin_pin');
+                adminPin.value = '';
+              } else {
+                alert('管理密码错误！');
+              }
+            }
+          } catch(e) {
+            if (!silent) alert('网络异常');
+          }
+        };
+
+        const logout = () => {
+          sessionStorage.removeItem('mh_admin_pin');
+          isAuthed.value = false;
+        };
+
+        const loadData = async () => {
+          const res = await fetch('/api/admin/state', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value })
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          config.value = data.config;
+          formConfig.value = JSON.parse(JSON.stringify(data.config));
+          formIcons.value = JSON.parse(JSON.stringify(data.config.icons || []));
+          gifts.value = data.gifts;
+          shareUrl.value = window.location.origin;
+          dbStatus.value = data.dbStatus || { isPostgres: false, mode: '本地临时存储' };
+        };
+
+        const setUserPin = async (gift) => {
+          const newPin = prompt(`请为 @${gift.provider} 设置/修改个人领奖暗号 (至少4位)：`, gift.pin || '');
+          if (!newPin) return;
+          if (newPin.trim().length < 4) {
+            alert('暗号长度至少需要4位！');
+            return;
+          }
+          const res = await fetch('/api/admin/gift/set-pin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value, id: gift.id, pin: newPin.trim() })
+          });
+          if (res.ok) {
+            alert(`已更新 @${gift.provider} 的暗号为：${newPin.trim()}`);
+            loadData();
+          } else {
+            const d = await res.json();
+            alert(d.error || '修改失败');
+          }
+        };
+
+        const autoFillPins = async () => {
+          if (!confirm('确定要为所有未设置暗号的成员随机生成4位暗号吗？（生成后你可以在表格里看到并发给对应群友）')) return;
+          const res = await fetch('/api/admin/gift/auto-pins', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            alert(data.updatedCount > 0 ? `成功为 ${data.updatedCount} 位成员补发了随机暗号！` : '所有成员都已经设置过暗号啦！');
+            loadData();
+          }
+        };
+
+        // Backup download
+        const downloadBackup = () => {
+          window.open('/api/admin/export-backup?adminPin=' + encodeURIComponent(adminPin.value));
+        };
+
+        // Restore backup
+        const submitRestore = async () => {
+          if (!restoreJsonText.value.trim()) {
+            alert('请先粘贴备份的 JSON 数据！');
+            return;
+          }
+          try {
+            const parsed = JSON.parse(restoreJsonText.value.trim());
+            const res = await fetch('/api/admin/import-restore', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ adminPin: adminPin.value, backupData: parsed })
+            });
+            const data = await res.json();
+            if (res.ok) {
+              alert(data.message || '数据已成功恢复！');
+              showRestoreBox.value = false;
+              restoreJsonText.value = '';
+              loadData();
+            } else {
+              alert(data.error || '恢复失败');
+            }
+          } catch (e) {
+            alert('JSON 数据格式有误，无法解析！');
+          }
+        };
+
+        // Save All Settings (Copy & Emojis)
+        const saveSettings = async () => {
+          try {
+            const res = await fetch('/api/admin/update-settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                adminPin: adminPin.value,
+                ...formConfig.value,
+                icons: formIcons.value
+              })
+            });
+            if (res.ok) {
+              alert('🎉 自定义话术与 Emoji 图标库已成功保存！前端已实时同步！');
+              loadData();
+            } else {
+              alert('保存失败，请检查密码');
+            }
+          } catch(e) {
+            alert('保存异常');
+          }
+        };
+
+        // Emoji actions
+        const addNewIcon = () => {
+          formIcons.value.push({ ic: '🎁', desc: '新好礼' });
+        };
+        const removeIcon = (idx) => {
+          formIcons.value.splice(idx, 1);
+        };
+        const resetDefaultIcons = () => {
+          if (!confirm('确定要加载默认的 20 个猎人专属图标吗？（加载后别忘了点保存哦）')) return;
+          formIcons.value = [
+            { ic: '🍖', desc: '招牌猫饭' },
+            { ic: '☕', desc: '眠狗克星' },
+            { ic: '🍯', desc: '特产蜂蜜' },
+            { ic: '🐱', desc: '随从周边' },
+            { ic: '🐾', desc: '艾露肉垫' },
+            { ic: '⚔️', desc: '猎人装备' },
+            { ic: '🧣', desc: '抗寒防具' },
+            { ic: '🎒', desc: '探险行囊' },
+            { ic: '⛺', desc: '营地好物' },
+            { ic: '🏮', desc: '营火微光' },
+            { ic: '💎', desc: '稀有宝玉' },
+            { ic: '🧪', desc: '回复药G' },
+            { ic: '🔋', desc: '强走秘药' },
+            { ic: '📯', desc: '狩猎号角' },
+            { ic: '📜', desc: '古代卷轴' },
+            { ic: '🌿', desc: '药草盆栽' },
+            { ic: '🎨', desc: '猎人涂装' },
+            { ic: '🎲', desc: '龙人炼金' },
+            { ic: '💣', desc: '大爆弹G' },
+            { ic: '🎁', desc: '未知补给' }
+          ];
+        };
+
+        // Preset Themes
+        const applyThemePreset = async (key) => {
+          if (!confirm('确定要应用该主题预设吗？将更新所有话术和 Emoji 图标库。')) return;
+          try {
+            const res = await fetch('/api/admin/preset-theme', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ adminPin: adminPin.value, themeKey: key })
+            });
+            if (res.ok) {
+              alert('🪄 主题预设应用成功！');
+              loadData();
+            }
+          } catch (e) {
+            alert('操作失败');
+          }
+        };
+
+        // Change Password
+        const changeAdminPassword = async () => {
+          if (!newPassword.value || newPassword.value.length < 4) {
+            alert('新密码不能少于4位');
+            return;
+          }
+          const res = await fetch('/api/admin/update-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value, newAdminPin: newPassword.value })
+          });
+          if (res.ok) {
+            adminPin.value = newPassword.value;
+            sessionStorage.setItem('mh_admin_pin', adminPin.value);
+            newPassword.value = '';
+            alert('密码已更新，请妥善保存！');
+          }
+        };
+
+        // Activity controls
+        const lockAndStartRolling = async () => {
+          if (gifts.value.length < 2) {
+            alert('至少需要 2 份物资才能开炉抽奖哦！');
+            return;
+          }
+          if (!confirm(`确定要锁定当前的 ${gifts.value.length} 份物资并开启抽奖吗？\n公会算法严格保证绝不会抽到自己带来的物资！`)) return;
+
+          const res = await fetch('/api/admin/lock-and-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value })
+          });
+          if (res.ok) {
+            alert(`🎉 封池成功！猎人们可以开始抽取了！`);
+            loadData();
+          } else {
+            alert('操作失败');
+          }
+        };
+
+        const reopenCollection = async () => {
+          if (!confirm('确定要重新开放纳品吗？已抽奖记录将被重置。')) return;
+          await fetch('/api/admin/reopen-collection', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value })
+          });
+          alert('已重新开启纳品！');
+          loadData();
+        };
+
+        const deleteGift = async (id, provider, name) => {
+          if (!confirm(`确定要移除 @${provider} 的物资 "${name}" 吗？`)) return;
+          await fetch('/api/admin/gift/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value, id })
+          });
+          loadData();
+        };
+
+        const clearAll = async () => {
+          if (!confirm('⚠️ 确定要清空所有人上交的物资吗？此操作无法恢复！')) return;
+          await fetch('/api/admin/clear-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: adminPin.value })
+          });
+          alert('已清空！');
+          loadData();
+        };
+
+        const copyText = (text, tip = '已复制！') => {
+          const fallbackCopy = () => {
+            const input = document.createElement('textarea');
+            input.value = text;
+            input.style.position = 'fixed';
+            input.style.opacity = '0';
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand('copy');
+            input.remove();
+            alert(tip);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => alert(tip)).catch(fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+        };
+
+        const copyWeChatNotice = () => {
+          let text = `🐾【${config.value.title} 战报公示】🍖\n`;
+          text += `预算规范：${config.value.budget} | 纯随机抽奖 (防假赛协议：绝不抽自己)\n`;
+          text += `--------------------------------\n`;
+          gifts.value.forEach((g, i) => {
+            const winnerText = g.winner ? `-> 🏆 由 @${g.winner.name} 斩获！` : `-> [待抽取]`;
+            text += `${i+1}. @${g.provider} 纳品：${g.icon} ${g.name} (${g.value}) ${winnerText}\n`;
+          });
+          text += `--------------------------------\n`;
+          text += `活动入口：${shareUrl.value}`;
+
+          copyText(text, '战报清单已复制，可以直接粘贴发到微信群里！');
+        };
+
+        const copyUnrolledNotice = () => {
+          const rolledSet = new Set(gifts.value.filter(g => g.winner).map(g => g.winner.name.toLowerCase()));
+          const unrolled = gifts.value.filter(g => !rolledSet.has(g.provider.toLowerCase())).map(g => '@' + g.provider);
+          if (unrolled.length === 0) {
+            alert('🎉 全员都已经抽完啦！');
+            return;
+          }
+          copyText(
+            `🐾 还有 ${unrolled.length} 位猎人没抽奖哦，快来抽！\n${unrolled.join(' ')}\n入口：${shareUrl.value}`,
+            '未抽奖名单已复制，可直接发群催促！'
+          );
+        };
+
+        onMounted(() => {
+          const savedPin = sessionStorage.getItem('mh_admin_pin');
+          if (savedPin) {
+            adminPin.value = savedPin;
+            login(true);
+          }
+        });
+
+        return {
+          isAuthed,
+          adminPin,
+          currentTab,
+          config,
+          formConfig,
+          formIcons,
+          gifts,
+          shareUrl,
+          wonCount,
+          newPassword,
+          dbStatus,
+          showRestoreBox,
+          restoreJsonText,
+          login,
+          logout,
+          loadData,
+          downloadBackup,
+          submitRestore,
+          saveSettings,
+          addNewIcon,
+          removeIcon,
+          resetDefaultIcons,
+          applyThemePreset,
+          changeAdminPassword,
+          lockAndStartRolling,
+          reopenCollection,
+          deleteGift,
+          clearAll,
+          copyText,
+          copyWeChatNotice,
+          copyUnrolledNotice,
+          setUserPin,
+          autoFillPins
+        };
+      }
+    }).mount('#admin-app');
+  </script>
+</body>
+</html>
