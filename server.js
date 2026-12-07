@@ -25,16 +25,23 @@ function getLocalIP() {
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-// Disable aggressive caching in WeChat WebView for HTML/JS/CSS
+// Disable aggressive caching in WeChat WebView for HTML/JS/CSS (except immutable Vue vendor file)
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
+    if (filePath.endsWith('vue.global.prod.js')) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    } else if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
     }
   }
 }));
+
+// In-memory QR cache so 30 concurrent users polling never regenerate QR PNGs repeatedly
+const qrCache = new Map();
+// In-memory brute-force protection map for personal PIN verification during roll
+const rollFailMap = new Map();
 
 // Presets Definition
 const THEME_PRESETS = {
@@ -127,7 +134,7 @@ const THEME_PRESETS = {
 const defaultData = {
   config: {
     ...THEME_PRESETS.mh,
-    adminPin: '8888',
+    adminPin: (process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim()) || '8888',
     status: 'collecting'
   },
   gifts: [],
@@ -146,6 +153,7 @@ if (process.env.DATABASE_URL) {
       connectionString: process.env.DATABASE_URL,
       ssl: isLocal ? false : { rejectUnauthorized: false }
     });
+    pgPool.on('error', (err) => { console.error('⚠️ PostgreSQL 连接池空闲异常:', err.message); });
     console.log('📦 检测到 DATABASE_URL，已配置 PostgreSQL 连接池');
   } catch (err) {
     console.error('⚠️ PostgreSQL 配置初始化失败:', err);
@@ -172,6 +180,10 @@ async function initDB() {
         db = res.rows[0].data;
         db.config = { ...THEME_PRESETS.mh, ...db.config };
         isPgConnected = true;
+        if (process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim() && db.config.adminPin === '8888') {
+          db.config.adminPin = process.env.ADMIN_PIN.trim();
+          await saveData(db);
+        }
         console.log('✅【云数据库已连接】成功从 PostgreSQL 读取持久化数据！物资总数:', db.gifts.length);
         return;
       } else {
@@ -197,6 +209,10 @@ async function initDB() {
       if (parsed.gifts && parsed.config) {
         parsed.config = { ...THEME_PRESETS.mh, ...parsed.config };
         db = parsed;
+        if (process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim() && db.config.adminPin === '8888') {
+          db.config.adminPin = process.env.ADMIN_PIN.trim();
+          await saveData(db);
+        }
         console.log('📁【本地文件模式】从 data.json 读取数据，物资总数:', db.gifts.length);
         return;
       }
@@ -236,15 +252,10 @@ function saveData(data) {
 }
 
 // 1. Public API: Get Room State & Gift Pool (Sanitized! NEVER expose adminPin or assignments!)
-app.get('/api/public-state', async (req, res) => {
+app.get('/api/public-state', (req, res) => {
   const host = req.get('host');
   const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : (req.protocol || 'http');
   const shareUrl = `${protocol}://${host}`;
-
-  let qrCodeDataUrl = '';
-  try {
-    qrCodeDataUrl = await QRCode.toDataURL(shareUrl, { margin: 1, color: { dark: '#1e293b', light: '#ffffff' } });
-  } catch (e) {}
 
   const totalGifts = db.gifts.length;
   const remainingGifts = db.gifts.filter(g => !g.winner).length;
@@ -259,12 +270,12 @@ app.get('/api/public-state', async (req, res) => {
     hasPin: Boolean(pin)
   }));
 
-  // Registered hunters list (with whether they have already rolled)
+  // Registered hunters list (unrolled first so remaining hunters stay visible at top for 30+ players)
   const hunters = db.gifts.map(g => ({
     name: g.provider,
     hasPin: Boolean(g.pin),
     hasRolled: db.gifts.some(item => item.winner && item.winner.name.toLowerCase() === g.provider.toLowerCase())
-  }));
+  })).sort((a, b) => Number(a.hasRolled) - Number(b.hasRolled));
 
   res.json({
     config: safeConfig,
@@ -277,12 +288,28 @@ app.get('/api/public-state', async (req, res) => {
     hunters,
     history: db.history.slice(-10).reverse(),
     shareUrl,
-    qrCodeDataUrl,
     dbStatus: {
       isPostgres: isPgConnected,
       mode: isPgConnected ? 'PostgreSQL 云数据库 (数据永久持久化)' : '本地文件模式 (未配置云数据库)'
     }
   });
+});
+
+// 1b. Dedicated QR Code API (cached in memory to keep polling traffic minimal)
+app.get('/api/qr', async (req, res) => {
+  const host = req.get('host');
+  const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : (req.protocol || 'http');
+  const shareUrl = `${protocol}://${host}`;
+
+  let qrCodeDataUrl = qrCache.get(shareUrl) || '';
+  if (!qrCodeDataUrl) {
+    try {
+      qrCodeDataUrl = await QRCode.toDataURL(shareUrl, { margin: 1, color: { dark: '#1e293b', light: '#ffffff' } });
+      qrCache.set(shareUrl, qrCodeDataUrl);
+    } catch (e) {}
+  }
+
+  res.json({ shareUrl, qrCodeDataUrl });
 });
 
 // 2. Member Submits their Gift
@@ -377,11 +404,35 @@ app.post('/api/roll', async (req, res) => {
       error: `你的昵称尚未设置验证暗号，请联系管理员在后台为你设置暗号后再抽！`
     });
   }
+
+  const failKey = `${req.ip}_${lowerName}`;
+  const failRecord = rollFailMap.get(failKey);
+  if (failRecord && failRecord.lockUntil && Date.now() < failRecord.lockUntil) {
+    return res.status(429).json({
+      error: '暗号连续输错次数过多，请 2 分钟后再试！'
+    });
+  }
+
   if (!pin || mySubmittedGift.pin !== pin.trim()) {
+    const prevCount = (failRecord && (!failRecord.lockUntil || Date.now() < failRecord.lockUntil)) ? failRecord.count : 0;
+    const nextCount = prevCount + 1;
+    if (nextCount >= 5) {
+      rollFailMap.set(failKey, {
+        count: nextCount,
+        lockUntil: Date.now() + 2 * 60 * 1000
+      });
+    } else {
+      rollFailMap.set(failKey, {
+        count: nextCount,
+        lockUntil: 0
+      });
+    }
     return res.status(403).json({
       error: `个人验证暗号不正确！请输入你登记礼物时设置的暗号，防止冒名顶替~`
     });
   }
+
+  rollFailMap.delete(failKey);
 
   // Check if user already won
   const alreadyWon = db.gifts.find(g => g.winner && g.winner.name.toLowerCase() === lowerName);
@@ -484,7 +535,7 @@ function generateDerangementAssignments(gifts) {
 function checkAdmin(req, res, next) {
   const pin = req.headers['x-admin-pin'] || (req.body && req.body.adminPin) || req.query.adminPin;
   if (pin !== db.config.adminPin) {
-    return res.status(403).json({ error: '密码错误，默认密码为 8888' });
+    return res.status(403).json({ error: '管理密码错误' });
   }
   next();
 }
@@ -492,7 +543,7 @@ function checkAdmin(req, res, next) {
 app.post('/api/admin/login', (req, res) => {
   const { adminPin } = req.body;
   if (adminPin !== db.config.adminPin) {
-    return res.status(403).json({ error: '密码错误！默认密码：8888' });
+    return res.status(403).json({ error: '管理密码错误' });
   }
   res.json({ success: true });
 });
@@ -609,6 +660,9 @@ app.post('/api/admin/reopen-collection', checkAdmin, async (req, res) => {
 });
 
 app.post('/api/admin/gift/delete', checkAdmin, async (req, res) => {
+  if (db.config.status === 'rolling') {
+    return res.status(400).json({ error: '抽奖进行中禁止删除物资，请先点击“重新开放登记”后再移除！' });
+  }
   const { id } = req.body;
   db.gifts = db.gifts.filter(g => g.id !== id);
   await saveData(db);
@@ -643,7 +697,7 @@ app.post('/api/admin/import-restore', checkAdmin, async (req, res) => {
 
 // Admin route (Secret /sillydog)
 app.get('/sillydog', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  res.sendFile(path.join(__dirname, 'views', 'admin.html'));
 });
 
 app.get('/admin', (req, res) => {

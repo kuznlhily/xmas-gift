@@ -23,9 +23,25 @@ createApp({
     const currentPin = ref('');
     const mySubmittedGift = ref(null);
     const myPrize = ref(null);
+    const poolFilter = ref('all'); // 'all' | 'available' | 'won'
+
+    const filteredGifts = computed(() => {
+      if (poolFilter.value === 'available') return gifts.value.filter(g => !g.winner);
+      if (poolFilter.value === 'won') return gifts.value.filter(g => g.winner);
+      return gifts.value;
+    });
+
+    const filteredHunters = computed(() => {
+      const q = currentName.value.trim().toLowerCase();
+      if (!q || hunters.value.some(h => h.name.toLowerCase() === q)) {
+        return hunters.value;
+      }
+      return hunters.value.filter(h => h.name.toLowerCase().includes(q));
+    });
 
     // Gift Submission Form Modal
     const showSubmitModal = ref(false);
+    const isSubmitting = ref(false);
     const submitForm = ref({
       name: '',
       price: '¥65',
@@ -70,10 +86,15 @@ createApp({
     // Audio & Toast
     const isMuted = ref(false);
     const toast = ref({ show: false, msg: '' });
+    let toastTimer = null;
 
     const showToast = (msg, duration = 2500) => {
+      if (toastTimer) clearTimeout(toastTimer);
       toast.value = { show: true, msg };
-      setTimeout(() => { toast.value.show = false; }, duration);
+      toastTimer = setTimeout(() => {
+        toast.value.show = false;
+        toastTimer = null;
+      }, duration);
     };
 
     // Audio Synthesizer (Monster Hunter SFX)
@@ -267,7 +288,10 @@ createApp({
     };
 
     // Fetch Public State
+    let isFetching = false;
     const fetchState = async () => {
+      if (isSpinning.value || isFetching) return;
+      isFetching = true;
       try {
         const res = await fetch('/api/public-state');
         if (!res.ok) return;
@@ -278,13 +302,32 @@ createApp({
         hunters.value = data.hunters || [];
         history.value = data.history || [];
         shareUrl.value = window.location.origin || data.shareUrl;
-        qrCodeDataUrl.value = data.qrCodeDataUrl || '';
         isInitialLoading.value = false;
 
         updateUserStatus();
       } catch (err) {
         console.error('Fetch error:', err);
+      } finally {
+        isFetching = false;
       }
+    };
+
+    const fetchQr = async () => {
+      if (qrCodeDataUrl.value) return;
+      try {
+        const res = await fetch('/api/qr');
+        if (!res.ok) return;
+        const data = await res.json();
+        qrCodeDataUrl.value = data.qrCodeDataUrl || '';
+        if (data.shareUrl) shareUrl.value = window.location.origin || data.shareUrl;
+      } catch (err) {
+        console.error('QR fetch error:', err);
+      }
+    };
+
+    const openQrModal = () => {
+      fetchQr();
+      showQrModal.value = true;
     };
 
     const selectHunter = (name) => {
@@ -312,10 +355,16 @@ createApp({
     };
 
     const onNameChange = () => {
-      if (currentName.value.trim()) {
-        localStorage.setItem('mh_saved_hunter_name', currentName.value.trim());
-      }
       updateUserStatus();
+    };
+
+    const resetIdentity = () => {
+      currentName.value = '';
+      currentPin.value = '';
+      myPrize.value = null;
+      mySubmittedGift.value = null;
+      localStorage.removeItem('mh_saved_hunter_name');
+      localStorage.removeItem('mh_saved_hunter_pin');
     };
 
     const openSubmitModal = () => {
@@ -330,6 +379,7 @@ createApp({
 
     // Submit Gift to Pool
     const submitMyGift = async () => {
+      if (isSubmitting.value) return;
       initAudio();
       if (!currentName.value.trim()) {
         showToast('请先输入你的昵称！');
@@ -344,6 +394,7 @@ createApp({
         return;
       }
 
+      isSubmitting.value = true;
       try {
         const res = await fetch('/api/gift/submit', {
           method: 'POST',
@@ -374,11 +425,14 @@ createApp({
         fetchState();
       } catch (err) {
         showToast('网络开小差了，请重试');
+      } finally {
+        isSubmitting.value = false;
       }
     };
 
     // Slot Machine Roll
     const startRoll = async () => {
+      if (isSpinning.value) return;
       initAudio();
 
       if (!currentName.value.trim()) {
@@ -429,6 +483,10 @@ createApp({
           return;
         }
 
+        // Save name and pin locally only after successful roll!
+        localStorage.setItem('mh_saved_hunter_name', currentName.value.trim());
+        localStorage.setItem('mh_saved_hunter_pin', currentPin.value.trim());
+
         // 2.2s suspense
         setTimeout(() => {
           clearInterval(spinTimer);
@@ -467,10 +525,25 @@ createApp({
       }
     };
 
+    const drawRoundRect = (ctx, x, y, w, h, r) => {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    };
+
     // Generate Monster Hunter Quest Clear Certificate Poster
-    const generatePoster = () => {
+    const generatePoster = async () => {
       const gift = myPrize.value || winningGift.value;
       if (!gift) return;
+
+      if (!qrCodeDataUrl.value) {
+        await fetchQr();
+      }
 
       const canvas = document.createElement('canvas');
       canvas.width = 750;
@@ -506,19 +579,17 @@ createApp({
 
       // Quest Parchment Card
       ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.roundRect(80, 220, 590, 520, 20);
+      drawRoundRect(ctx, 80, 220, 590, 520, 20);
       ctx.fill();
 
       // Quest Complete Banner
       ctx.fillStyle = '#b91c1c';
-      ctx.beginPath();
-      ctx.roundRect(100, 240, 550, 60, 12);
+      drawRoundRect(ctx, 100, 240, 550, 60, 12);
       ctx.fill();
 
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 26px sans-serif';
-      ctx.fillText(`🏆 QUEST COMPLETE! 苍蓝星【${currentName.value}】`, 375, 280);
+      ctx.fillText(`🏆 QUEST COMPLETE! 苍蓝星【${currentName.value}】`, 375, 280, 520);
 
       // Big Gift Icon
       ctx.font = '85px sans-serif';
@@ -527,7 +598,7 @@ createApp({
       // Gift Title
       ctx.fillStyle = '#1c1917';
       ctx.font = 'bold 32px sans-serif';
-      ctx.fillText(gift.name, 375, 495);
+      ctx.fillText(gift.name, 375, 495, 520);
 
       // Value
       ctx.fillStyle = '#b45309';
@@ -593,6 +664,9 @@ createApp({
     };
 
     let pollTimer = null;
+    const onVisibilityChange = () => {
+      if (!document.hidden) fetchState();
+    };
 
     onMounted(() => {
       const saved = localStorage.getItem('mh_saved_hunter_name');
@@ -601,17 +675,24 @@ createApp({
       if (savedPin) currentPin.value = savedPin;
       fetchState();
       initEmbers();
-      pollTimer = setInterval(fetchState, 4000);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      pollTimer = setInterval(() => {
+        if (!document.hidden) fetchState();
+      }, 6000);
     });
 
     onUnmounted(() => {
       if (pollTimer) clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     });
 
     return {
       config,
       stats,
       gifts,
+      filteredGifts,
+      filteredHunters,
+      poolFilter,
       hunters,
       history,
       isInitialLoading,
@@ -622,6 +703,7 @@ createApp({
       mySubmittedGift,
       myPrize,
       showSubmitModal,
+      isSubmitting,
       submitForm,
       iconList,
       isSpinning,
@@ -634,8 +716,10 @@ createApp({
       isMuted,
       toast,
       onNameChange,
+      resetIdentity,
       selectHunter,
       openSubmitModal,
+      openQrModal,
       submitMyGift,
       startRoll,
       copyText,

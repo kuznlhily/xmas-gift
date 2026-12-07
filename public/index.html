@@ -24,6 +24,16 @@
     </div>
 
     <div class="app-container">
+      <!-- Top Mute Control -->
+      <div style="display: flex; justify-content: flex-end; margin-bottom: 6px;">
+        <button
+          @click="isMuted = !isMuted"
+          style="background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+        >
+          {{ isMuted ? '🔇 已静音' : '🔊 音效开' }}
+        </button>
+      </div>
+
       <!-- Header -->
       <header class="hero-header">
         <h1 class="hero-title">
@@ -123,8 +133,22 @@
           <div style="font-size: 13px; color: #78350f; margin-bottom: 12px;">
             估值：<strong style="color: #b45309;">{{ myPrize.value }}</strong> | 由猎人【@{{ myPrize.provider }}】纳品提供
           </div>
+
+          <div v-if="mySubmittedGift" style="background: rgba(120, 53, 15, 0.1); border: 1px dashed #b45309; border-radius: 10px; padding: 8px 10px; font-size: 12px; color: #78350f; margin-bottom: 12px;">
+            <span>📦 你纳品的【{{ mySubmittedGift.icon }} {{ mySubmittedGift.name }}】：</span>
+            <strong v-if="mySubmittedGift.winner" style="color: #b91c1c;">已被 @{{ mySubmittedGift.winner.name }} 斩获</strong>
+            <span v-else style="color: #15803d; font-weight: 700;">等待被抽取中...</span>
+          </div>
+
           <button class="btn-pull-lever" style="font-size: 15px; padding: 10px;" @click="generatePoster">
             📸 生成集会所公会战报炫耀
+          </button>
+          <button
+            class="btn-secondary"
+            style="background: rgba(120, 53, 15, 0.14); border-color: #b45309; color: #78350f; font-size: 13px; padding: 9px 14px;"
+            @click="resetIdentity"
+          >
+            🔄 不是我？切换猎人昵称
           </button>
         </div>
 
@@ -141,10 +165,10 @@
               @input="onNameChange"
               maxlength="15"
             >
-            <!-- Clickable Registered Hunters List -->
-            <div v-if="hunters.length > 0" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
+            <!-- Clickable Registered Hunters List (scrollable for 30+ players) -->
+            <div v-if="filteredHunters.length > 0" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 112px; overflow-y: auto; padding: 4px; background: rgba(0,0,0,0.25); border-radius: 10px;">
               <span 
-                v-for="h in hunters" 
+                v-for="h in filteredHunters" 
                 :key="h.name"
                 @click="selectHunter(h.name)"
                 style="padding: 4px 10px; border-radius: 14px; font-size: 12px; cursor: pointer; border: 1px solid rgba(245, 158, 11, 0.35); transition: all 0.15s;"
@@ -202,9 +226,34 @@
           </div>
           <button 
             style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 20px; padding: 4px 10px; font-size: 12px; cursor: pointer;"
-            @click="showQrModal = true"
+            @click="openQrModal"
           >
             📱 呼叫群猎人
+          </button>
+        </div>
+
+        <!-- Filter Tabs for 30+ Gifts Pool -->
+        <div v-if="gifts.length > 0" style="display: flex; gap: 6px; margin-bottom: 12px;">
+          <button 
+            @click="poolFilter = 'all'"
+            style="flex: 1; padding: 6px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid rgba(245,158,11,0.3);"
+            :style="{ background: poolFilter === 'all' ? '#f59e0b' : 'rgba(0,0,0,0.35)', color: poolFilter === 'all' ? '#000' : '#cbd5e1' }"
+          >
+            全部 ({{ stats.totalGifts }})
+          </button>
+          <button 
+            @click="poolFilter = 'available'"
+            style="flex: 1; padding: 6px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid rgba(34,197,94,0.3);"
+            :style="{ background: poolFilter === 'available' ? '#15803d' : 'rgba(0,0,0,0.35)', color: poolFilter === 'available' ? '#fff' : '#4ade80' }"
+          >
+            ✨ 待抽取 ({{ stats.remainingGifts }})
+          </button>
+          <button 
+            @click="poolFilter = 'won'"
+            style="flex: 1; padding: 6px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid rgba(245,158,11,0.3);"
+            :style="{ background: poolFilter === 'won' ? '#b91c1c' : 'rgba(0,0,0,0.35)', color: poolFilter === 'won' ? '#fff' : '#fbbf24' }"
+          >
+            🏆 已开出 ({{ stats.wonGifts }})
           </button>
         </div>
 
@@ -212,9 +261,13 @@
           暂无猎人上交纳品物资，点击上方按钮成为第一个纳品的苍蓝星吧！🍖
         </div>
 
+        <div v-else-if="filteredGifts.length === 0" style="background: rgba(0,0,0,0.35); border-radius: 14px; padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">
+          当前分类下暂无物资哦~
+        </div>
+
         <div v-else class="gift-cards-grid">
           <div 
-            v-for="g in gifts" 
+            v-for="g in filteredGifts" 
             :key="g.id" 
             class="gift-card"
             :class="{ won: g.winner }"
@@ -290,8 +343,8 @@
           </div>
         </div>
 
-        <button class="btn-pull-lever" style="margin-top: 10px; padding: 12px;" @click="submitMyGift">
-          <span>✨ 确认上交纳品进池</span>
+        <button class="btn-pull-lever" style="margin-top: 10px; padding: 12px;" :disabled="isSubmitting" @click="submitMyGift">
+          <span>{{ isSubmitting ? '提交中...' : '✨ 确认上交纳品进池' }}</span>
         </button>
         <button class="btn-secondary" @click="showSubmitModal = false">
           取消
