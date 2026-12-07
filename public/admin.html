@@ -121,7 +121,7 @@
     /* Emoji Cards Grid */
     .emoji-edit-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -134,11 +134,14 @@
       align-items: center;
       gap: 8px;
       position: relative;
+      min-width: 0;
+      overflow: hidden;
     }
     .emoji-char-input {
       font-size: 20px;
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       text-align: center;
       background: rgba(0,0,0,0.5);
       border: 1px solid #f59e0b;
@@ -147,6 +150,8 @@
     }
     .emoji-desc-input {
       flex: 1;
+      min-width: 0;
+      width: 100%;
       background: transparent;
       border: none;
       border-bottom: 1px dashed #78350f;
@@ -161,6 +166,8 @@
       border: none;
       font-size: 14px;
       cursor: pointer;
+      flex-shrink: 0;
+      padding: 2px 4px;
     }
 
     /* Preset Themes */
@@ -488,9 +495,10 @@
       <!-- ================= TAB 4: CUSTOM EMOJI ICONS ================= -->
       <div v-if="currentTab === 'emojis'">
         <div class="card">
-          <div class="card-title">
+          <div class="card-title" style="flex-wrap: wrap; gap: 10px;">
             <span>🎨 自定义登记 Emoji 图标库 (共 {{ formIcons.length }} 个)</span>
-            <div style="display: flex; gap: 8px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button class="btn btn-secondary" @click="resetDefaultIcons">🔄 加载默认20个图标</button>
               <button class="btn btn-gold" @click="addNewIcon">+ 添加新图标</button>
               <button class="btn btn-green" @click="saveSettings">💾 保存图标库</button>
             </div>
@@ -502,8 +510,8 @@
 
           <div class="emoji-edit-grid">
             <div v-for="(item, index) in formIcons" :key="index" class="emoji-edit-card">
-              <input v-model="item.ic" type="text" class="emoji-char-input" maxlength="2">
-              <input v-model="item.desc" type="text" class="emoji-desc-input" placeholder="图标描述" maxlength="6">
+              <input v-model="item.ic" type="text" class="emoji-char-input" maxlength="8">
+              <input v-model="item.desc" type="text" class="emoji-desc-input" placeholder="图标描述" maxlength="10">
               <button class="emoji-del-btn" @click="removeIcon(index)">✕</button>
             </div>
           </div>
@@ -719,6 +727,31 @@
         const removeIcon = (idx) => {
           formIcons.value.splice(idx, 1);
         };
+        const resetDefaultIcons = () => {
+          if (!confirm('确定要加载默认的 20 个猎人专属图标吗？（加载后别忘了点保存哦）')) return;
+          formIcons.value = [
+            { ic: '🍖', desc: '招牌猫饭' },
+            { ic: '☕', desc: '眠狗克星' },
+            { ic: '🍯', desc: '特产蜂蜜' },
+            { ic: '🐱', desc: '随从周边' },
+            { ic: '🐾', desc: '艾露肉垫' },
+            { ic: '⚔️', desc: '猎人装备' },
+            { ic: '🧣', desc: '抗寒防具' },
+            { ic: '🎒', desc: '探险行囊' },
+            { ic: '⛺', desc: '营地好物' },
+            { ic: '🏮', desc: '营火微光' },
+            { ic: '💎', desc: '稀有宝玉' },
+            { ic: '🧪', desc: '回复药G' },
+            { ic: '🔋', desc: '强走秘药' },
+            { ic: '📯', desc: '狩猎号角' },
+            { ic: '📜', desc: '古代卷轴' },
+            { ic: '🌿', desc: '药草盆栽' },
+            { ic: '🎨', desc: '猎人涂装' },
+            { ic: '🎲', desc: '龙人炼金' },
+            { ic: '💣', desc: '大爆弹G' },
+            { ic: '🎁', desc: '未知补给' }
+          ];
+        };
 
         // Preset Themes
         const applyThemePreset = async (key) => {
@@ -845,6 +878,7 @@
           saveSettings,
           addNewIcon,
           removeIcon,
+          resetDefaultIcons,
           applyThemePreset,
           changeAdminPassword,
           lockAndStartRolling,

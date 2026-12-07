@@ -34,18 +34,26 @@ createApp({
 
     // Monster Hunter Themed Icons
     const iconList = [
-      { ic: '🍖', desc: '熟肉/猫饭' },
-      { ic: '🐾', desc: '艾露猫爪' },
-      { ic: '🐱', desc: '呆萌随从' },
-      { ic: '⚔️', desc: '猎人神兵' },
-      { ic: '🛡️', desc: '坚固防具' },
-      { ic: '🐉', desc: '古龙素材' },
-      { ic: '🧪', desc: '强走药G' },
-      { ic: '💎', desc: '天鳞/宝玉' },
+      { ic: '🍖', desc: '招牌猫饭' },
+      { ic: '☕', desc: '眠狗克星' },
       { ic: '🍯', desc: '特产蜂蜜' },
+      { ic: '🐱', desc: '随从周边' },
+      { ic: '🐾', desc: '艾露肉垫' },
+      { ic: '⚔️', desc: '猎人装备' },
+      { ic: '🧣', desc: '抗寒防具' },
+      { ic: '🎒', desc: '探险行囊' },
+      { ic: '⛺', desc: '营地好物' },
+      { ic: '🏮', desc: '营火微光' },
+      { ic: '💎', desc: '稀有宝玉' },
+      { ic: '🧪', desc: '回复药G' },
+      { ic: '🔋', desc: '强走秘药' },
+      { ic: '📯', desc: '狩猎号角' },
+      { ic: '📜', desc: '古代卷轴' },
+      { ic: '🌿', desc: '药草盆栽' },
+      { ic: '🎨', desc: '猎人涂装' },
+      { ic: '🎲', desc: '龙人炼金' },
       { ic: '💣', desc: '大爆弹G' },
-      { ic: '🍺', desc: '集会麦酒' },
-      { ic: '📯', desc: '狩猎号角' }
+      { ic: '🎁', desc: '未知补给' }
     ];
 
     // Slot Machine State
